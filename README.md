@@ -53,7 +53,8 @@ New in this plugin:
 
 - **Charge-threshold toggle** — turns firmware-backed charge protection on
   or off, at whatever start/end percentages your hardware already reports.
-  Prefers UPower's own `EnableChargeThreshold` method and falls back to
+  Works on firmware-managed modes without percentages too (shown as
+  "Charge protection"). Prefers UPower's own `EnableChargeThreshold` method and falls back to
   the ASUS `asusd` daemon when UPower cannot control the limit. Never
   writes sysfs directly. Only shown when a supported backend is detected.
 - **Quick Dim** — one click drops your laptop panel to 40% brightness;

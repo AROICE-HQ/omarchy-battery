@@ -524,9 +524,10 @@ Panel {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: root.showPercentage && !vertical
-      ? Math.round(root.batteryFraction * 100) + "% " + root.batteryIcon()
-      : root.batteryIcon()
+    text: root.batteryIcon()
+    labelText: root.showPercentage && !vertical
+      ? Math.round(root.batteryFraction * 100) + "%"
+      : ""
     slotSize: Style.bar.iconSlot * (root.showPercentage && !vertical ? 2 : 1)
     tooltipText: ""
     onPressed: function(b) {
@@ -772,7 +773,8 @@ Panel {
             Toggle {
               visible: root.chargeThresholdBackend !== "none"
               width: parent.width
-              label: "Charge threshold"
+              // UPower laptops with firmware-managed modes report no percentage.
+              label: root.chargeLimitLabel ? "Charge threshold" : "Charge protection"
               description: root.chargeThresholdBackend === "asus"
                 ? (root.chargeThresholdEnabled
                   ? "Hold at " + root.chargeLimitLabel + " to protect battery health"

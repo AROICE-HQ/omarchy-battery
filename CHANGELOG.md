@@ -6,6 +6,9 @@ All notable user-facing changes to this plugin. Format loosely follows [Keep a C
 
 ### Fixed
 
+- Detect charge threshold support through UPower instead of requiring
+  numeric thresholds, enabling the toggle on Lenovo laptops and other
+  hardware with firmware-managed charge protection.
 - Detect charge-control capabilities instead of assuming a reported threshold
   means UPower can toggle it. Keep the control available while disabled and
   show failed actions without optimistically changing its state.
