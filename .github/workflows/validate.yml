@@ -1,0 +1,42 @@
+name: Validate plugin
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check manifest.json and its entry points
+        run: |
+          python3 - <<'EOF'
+          import json, os, sys
+
+          m = json.load(open("manifest.json"))
+          required = ["schemaVersion", "id", "name", "version", "author", "license", "kinds", "entryPoints"]
+          missing = [k for k in required if k not in m]
+          if missing:
+              sys.exit(f"manifest.json missing required fields: {missing}")
+          for name, path in m["entryPoints"].items():
+              if not os.path.isfile(path):
+                  sys.exit(f"entryPoints.{name} target '{path}' does not exist")
+          if m["id"] not in open("README.md").read():
+              sys.exit(f"README.md doesn't mention plugin id {m['id']}")
+          print("manifest.json OK:", m["id"], m["version"])
+          EOF
+
+      - name: Check shell script syntax
+        run: |
+          for f in *.sh; do bash -n "$f"; done
+
+      - name: Run charge threshold tests
+        run: |
+          node tests/charge-threshold.test.js
+          python3 -m unittest discover -s tests -v
