@@ -35,3 +35,8 @@ jobs:
       - name: Check shell script syntax
         run: |
           for f in *.sh; do bash -n "$f"; done
+
+      - name: Run charge threshold tests
+        run: |
+          node tests/charge-threshold.test.js
+          python3 -m unittest discover -s tests -v
