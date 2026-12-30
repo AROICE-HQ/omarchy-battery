@@ -52,11 +52,11 @@ Everything the built-in `omarchy.power` already has:
 New in this plugin:
 
 - **Charge-threshold toggle** — turns firmware-backed charge protection on
-  or off using the limits configured by your hardware or firmware.
-  Goes through UPower's own `EnableChargeThreshold` method (the same
-  DBus/polkit path UPower ships for this), not a raw sysfs write. Shown
-  whenever UPower reports charge threshold support, including hardware
-  without numeric start/end thresholds.
+  or off, at whatever start/end percentages your hardware already reports.
+  Works on firmware-managed modes without percentages too (shown as
+  "Charge protection"). Prefers UPower's own `EnableChargeThreshold` method and falls back to
+  the ASUS `asusd` daemon when UPower cannot control the limit. Never
+  writes sysfs directly. Only shown when a supported backend is detected.
 - **Quick Dim** — one click drops your laptop panel to 40% brightness;
   click again to restore the exact value it was at. Reads the current
   brightness first, so a setup with no laptop panel active (docked to an
@@ -100,8 +100,17 @@ run `omarchy-shell shell rescanPlugins` if it doesn't pick up right away).
 Everything from the built-in widget works the same way — click the bar
 pill to open the panel, click a profile pill to switch it.
 
-- **Charge threshold / Charge protection**: flip the toggle under Power
-  Profile. Only appears when UPower reports hardware support.
+- **Charge threshold**: flip the toggle under Power Profile. Only appears
+  if your hardware supports it.
+  On ASUS laptops managed by `asusd`, switching it off requests a one-shot
+  full charge, and switching it on restores your previous limit.
+  The plugin saves that limit in its bar settings across shell
+  restarts. If it first sees your battery already set to 100%, set your
+  normal limit with `asusctl` and reopen the panel before using the toggle;
+  the plugin never guesses a protection percentage.
+  ASUS normally restores the limit on unplug, but affected `asusd` versions
+  have a [known restoration bug](https://github.com/OpenGamingCollective/asusctl/issues/439).
+  Check the toggle afterward and turn protection back on manually if needed.
 - **Quick Dim** / **Travel Mode**: one click each in Quick Actions; click
   again to undo. Both are safe to leave on indefinitely — closing the
   panel or restarting the shell doesn't lose the saved state, only a
@@ -112,13 +121,17 @@ pill to open the panel, click a profile pill to switch it.
 
 ## How it works
 
-- **Charge threshold**: reads UPower's `ChargeThresholdSupported` and
-  `ChargeThresholdEnabled` properties and calls `EnableChargeThreshold`
-  via `gdbus call` against `org.freedesktop.UPower`. Numeric limits are
-  displayed when available from `omarchy-battery-status --shell`.
-  Firmware-managed charge protection is supported even without numeric
-  thresholds. The plugin only toggles enforcement; it does not set
-  arbitrary percentages.
+- **Charge threshold** uses `busctl` to talk to the system D-Bus. The
+  helper picks the first system battery listed by `upower -e`, checks
+  `ChargeThresholdSupported`, and reads `ChargeThresholdEnabled`. The
+  toggle calls `EnableChargeThreshold` with the requested state. The panel
+  displays the UPower percentages from `omarchy-battery-status --shell`.
+  If UPower lacks charge control, the helper looks for a running `asusd`
+  that advertises `ChargeControlEndThreshold`. The panel displays this
+  live ASUS limit. The helper calls `OneShotFullCharge()` for a full charge,
+  uses the property setter to restore the saved limit, and reads the ASUS
+  limit back after either action. The panel reports failed actions and
+  refreshes the toggle from the daemon.
 - **Quick Dim / Travel Mode brightness**: `omarchy brightness display
   --monitor eDP-2`, read before changing (to know what to restore) and
   written after. A read that can't resolve a number — no internal panel
@@ -142,18 +155,30 @@ pill to open the panel, click a profile pill to switch it.
 - **Battery temperature**: `battery-temperature.sh` reads the first available
   `BAT*/temp` sensor, converts the Linux tenths-of-a-degree value to Celsius,
   and emits nothing on unsupported hardware so the row stays hidden.
-- **Settings**: none of the five add persisted preferences. Charge
-  threshold reflects live hardware state; Quick Dim/Travel Mode are
+- **Settings**: charge threshold reflects live hardware state. The ASUS
+  fallback saves `asusChargeLimit` in the widget's settings for manual
+  restoration after a shell restart. Quick Dim/Travel Mode are
   session-only toggles; GPU status and power draw are live/derived.
 
 ## External dependencies
 
-Runs `gdbus`, `omarchy brightness`, `hyprctl`, `omarchy hw`, `upower`, and
+Runs `busctl` (part of systemd), `omarchy brightness`, `hyprctl`, `omarchy hw`, `upower`, and
 (only on hybrid-GPU hardware) `nvidia-smi` via Quickshell's `Process` — all
 standard on any Omarchy install except `nvidia-smi`, which is only invoked
 when `omarchy hw hybrid gpu` already confirms NVIDIA hardware is present.
-Nothing here touches the network or needs elevated privileges beyond what
-UPower's own polkit policy already grants for charge-threshold changes.
+Nothing here touches the network. Charge-threshold changes use UPower's
+polkit policy or the existing `asusd` system D-Bus policy. `asusd` is optional
+and only used when it advertises charge-control support.
+
+## Tests
+
+```
+node tests/charge-threshold.test.js
+python3 -m unittest discover -s tests -v
+bash -n charge-threshold.sh
+```
+
+The helper tests mock D-Bus tools; they do not change real charge limits.
 
 ## Uninstalling
 

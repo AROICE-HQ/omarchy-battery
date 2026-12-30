@@ -9,7 +9,9 @@ All notable user-facing changes to this plugin. Format loosely follows [Keep a C
 - Detect charge threshold support through UPower instead of requiring
   numeric thresholds, enabling the toggle on Lenovo laptops and other
   hardware with firmware-managed charge protection.
-
+- Detect charge-control capabilities instead of assuming a reported threshold
+  means UPower can toggle it. Keep the control available while disabled and
+  show failed actions without optimistically changing its state.
 - Require UPower's charge-threshold switch to be enabled before labeling a
   partly charged battery as "Holding". This avoids mistaking a battery that
   reports `fully-charged` below 99% for an active charge limit.
@@ -22,6 +24,9 @@ All notable user-facing changes to this plugin. Format loosely follows [Keep a C
 
 ### Added
 
+- Fall back to `asusd` charge control on ASUS systems unsupported by UPower.
+  Request a one-shot full charge and save the existing protection percentage
+  for manual restoration, including after a shell restart.
 - Add a Power Impact section that groups recent process CPU activity by
   application and shows the three busiest applications while the panel is
   open, with an explicit estimate disclaimer.
